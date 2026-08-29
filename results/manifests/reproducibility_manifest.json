@@ -1,0 +1,98 @@
+{
+  "milestone": "M7 \u2014 correctness prediction",
+  "git_commit": "97db01ee1151748cf43669fc5c35fb8c6f961988",
+  "git_branch": "master",
+  "git_dirty": true,
+  "python": "3.11.9",
+  "packages": {
+    "torch": "2.13.0+cpu",
+    "numpy": "2.4.6",
+    "scikit_learn": "1.9.0",
+    "scipy": "1.17.1",
+    "pandas": "3.0.5",
+    "matplotlib": "3.11.1"
+  },
+  "config": "configs/milestone7.yaml",
+  "config_sha": "f1c659d6be52d1a8",
+  "classifier_seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "classifier_checkpoint_sha": {
+    "1": "f88f4fcfee081667",
+    "2": "fc9c401f82e932ef",
+    "3": "5ad511550654e074",
+    "4": "ebef0b78cb8797d5",
+    "5": "939dde34303a96a9"
+  },
+  "geometry_reference_sha": {
+    "1": "a9b14edd1c21e995",
+    "2": "f79f4d63e3824eb5",
+    "3": "54683c52b4ee6cc3",
+    "4": "f2a36e164454a549",
+    "5": "cb534eca298e24ef"
+  },
+  "pool_stats": {
+    "1": {
+      "n": 60000,
+      "accuracy": 0.8633833527565002,
+      "n_incorrect": 8197
+    },
+    "2": {
+      "n": 60000,
+      "accuracy": 0.8490166664123535,
+      "n_incorrect": 9059
+    },
+    "3": {
+      "n": 60000,
+      "accuracy": 0.8541833162307739,
+      "n_incorrect": 8749
+    },
+    "4": {
+      "n": 60000,
+      "accuracy": 0.8558499813079834,
+      "n_incorrect": 8649
+    },
+    "5": {
+      "n": 60000,
+      "accuracy": 0.8687499761581421,
+      "n_incorrect": 7875
+    }
+  },
+  "eval_feature_caches_present": [
+    "eval_seed1.pt",
+    "eval_seed2.pt",
+    "eval_seed3.pt",
+    "eval_seed4.pt"
+  ],
+  "selected_calibrator": "beta",
+  "frozen_choices": {
+    "response_curve_ladder": [
+      0.0,
+      0.02,
+      0.05,
+      0.1,
+      0.15,
+      0.2
+    ],
+    "response_curve_dim": 22,
+    "mlp_configs": [
+      "m7_core"
+    ],
+    "mlp_init_seeds": [
+      0
+    ]
+  },
+  "locked_conditions": [
+    "clean",
+    "contrast x3",
+    "occlusion x3",
+    "fashion_mnist",
+    "kmnist",
+    "emnist_letters"
+  ],
+  "data_root_note": "torchvision cache kept OUTSIDE OneDrive sync (M7_DATA_ROOT); repo data_cache/ is a symlink. Datasets: MNIST, FashionMNIST, KMNIST, EMNIST-Letters (torchvision downloads)."
+}
