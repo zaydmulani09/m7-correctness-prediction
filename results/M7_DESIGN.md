@@ -890,9 +890,28 @@ classifier is wrong" model?*
    MSP/Platt-MSP; "run each fold once, do not iterate against held-out
    family" made explicit.
 
-## 15. Post-freeze changelog (bugs only)
+## 15. Post-freeze changelog (bugs only) + frozen-choice records
 
-_(none yet)_
+**Frozen-choice records** (decisions the protocol said would be fixed in
+the pilot, now fixed — not protocol changes):
+- **Calibrator = `beta`** (Kull 2017). Selected by min pool-val NLL for
+  `m7_core` logreg among {identity, temperature, platt, isotonic, beta};
+  isotonic/beta/platt were all close (pool-val NLL 0.2896 / 0.2901 /
+  0.2905), beta chosen per the pre-registered `select_by: nll` rule.
+- **Response-curve ladder** = per-pixel uniform noise `x + U(-a,a)`,
+  `a in [0.0, 0.02, 0.05, 0.10, 0.15, 0.20]`, 22 scalars
+  (`RESPONSE_CURVE_NAMES` in `src/confidence/response_curve.py`).
+- **MLP configs for the full benchmark** = {m7_core, m7_core_geom,
+  m6_behavior_ensemble, simple_unc, resp} (5), 3 init seeds; logreg on
+  all 11 configs. Diagnostic/LOCO MLP = m7_core only.
+
+**Pilot outcome (Phase 6, gate did not trip -> full benchmark proceeds):**
+H_A (calibration) supported so far; H_B (response curves add ranking
+info beyond MSP) trending refuted — response-curve error-AUROC is
+slightly *below* MSP under pseudo-unseen shift. Full details in
+`results/metrics/pilot_results.json` and the final report.
+
+**Bugs:** _(none yet)_
 
 ---
 
