@@ -312,7 +312,7 @@ carries geometry only as an ablation/control, not in the headline config.
 - **RQ6 — Does M7 improve selective prediction?** Marginally. Unseen-mean
   AURC 0.0166 vs MSP 0.0172 (ensemble entropy 0.0165). Not a meaningful
   gain; the value of M7 for abstention is that the *threshold* now has a
-  calibrated meaning, not that the ordering improved. `<<FILL curve>>`
+  calibrated meaning, not that the ordering improved.
 - **RQ7 — Remaining failure mode:** the ranking ceiling. Every label-free
   behavioural signal we extracted from a single frozen model — softmax
   stats, MC-dropout, ensemble disagreement, geometric novelty, and now
@@ -374,18 +374,24 @@ same information.
   only, 1 init seed, 30 epochs; logreg on all 11 configs and is the
   primary model. The 15-MLP grid was abandoned after it dominated runtime
   without changing the qualitative result.
-- Bootstrap CIs (`bootstrap_ci.csv`), permutation-null, and failure
-  analysis pending in this draft.
+- Semantic-OOD calibration is not addressed (every method fails there);
+  M7 targets clean + in-task shift only.
 
 ## 10. Reproduction
 
+Requires M6's 5 classifier checkpoints at `../m6-transferable-confidence`.
+Keep the torchvision cache outside any file-sync tree: `export
+M7_DATA_ROOT=~/m7_data_cache` (or let it default to `./data_cache`).
+
 ```
 ./.venv/Scripts/python.exe -m pytest tests/ -q
-./.venv/Scripts/python.exe scripts/build_pool.py         --config configs/milestone7.yaml
-./.venv/Scripts/python.exe scripts/run_pilot.py          --config configs/milestone7.yaml
+./.venv/Scripts/python.exe scripts/build_pool.py          --config configs/milestone7.yaml
+./.venv/Scripts/python.exe scripts/run_pilot.py           --config configs/milestone7.yaml
 ./.venv/Scripts/python.exe scripts/build_eval_features.py --config configs/milestone7.yaml
-./.venv/Scripts/python.exe scripts/run_benchmark.py      --config configs/milestone7.yaml
+./.venv/Scripts/python.exe scripts/run_benchmark.py       --config configs/milestone7.yaml
 ./.venv/Scripts/python.exe scripts/run_permutation_null.py --config configs/milestone7.yaml
 ./.venv/Scripts/python.exe scripts/generate_outputs.py
+./.venv/Scripts/python.exe scripts/audit_experiment.py
+./.venv/Scripts/python.exe scripts/write_manifest.py
 ./.venv/Scripts/python.exe scripts/audit_experiment.py
 ```
