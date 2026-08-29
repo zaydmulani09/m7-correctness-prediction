@@ -1,0 +1,58 @@
+seed_list: [1, 2, 3, 4, 5]
+device: cpu
+
+# M6 classifier checkpoints are reused verbatim (M7_DESIGN.md Sec 4.1).
+m6_repo: ../m6-transferable-confidence
+classifier:
+  val_size: 6000          # each classifier's val split = calibration + pool source
+
+mc_dropout:
+  n_passes: 10
+
+# SEEN conditions -> correctness-model pool, built from each classifier's
+# own validation images. Identical severities to M3-M6.
+shifts:
+  seen:
+    gaussian_noise: {severities: [0.1, 0.2, 0.3]}
+    rotation:       {severities: [15, 30, 45]}
+    blur:           {severities: [1, 2, 3]}
+  # LOCKED, evaluation-only, never tuned on.
+  unseen:
+    contrast:  {severities: [0.3, 0.5, 0.7]}
+    occlusion: {severities: [4, 8, 12]}
+
+geometry:
+  knn_k: 10
+
+# M7 response-curve perturbation ladder (per-pixel uniform noise; disjoint
+# from every shift family). Frozen in M7_DESIGN.md Sec 5.2 / 14.
+response_curve:
+  ladder: [0.0, 0.02, 0.05, 0.10, 0.15, 0.20]
+
+correctness_model:
+  C_grid: [0.01, 0.1, 1.0, 10.0]
+  hidden1: 64
+  hidden2: 32
+  dropout: 0.2
+  lr: 0.001
+  epochs: 60
+  batch_size: 256
+  patience: 8
+  weight_decay: 0.0
+  val_fraction: 0.2       # group-aware pool-train / pool-val split
+  init_seeds: [0, 1, 2]   # headline configs; diagnostics use [0]
+
+calibration:
+  candidates: [identity, temperature, platt, isotonic, beta]
+  select_by: nll
+
+leave_one_shift_out:
+  - {train: [gaussian_noise, rotation], test: blur}
+  - {train: [gaussian_noise, blur],     test: rotation}
+  - {train: [rotation, blur],           test: gaussian_noise}
+
+bootstrap:
+  n_resamples: 1000
+  ci: 0.95
+
+output_dir: results
