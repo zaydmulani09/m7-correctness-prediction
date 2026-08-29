@@ -150,9 +150,11 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--calibrator", default=None)
     ap.add_argument("--skip-loco", action="store_true")
+    ap.add_argument("--seeds", default=None, help="comma list override (default: cfg seed_list)")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config))
-    seeds = cfg["seed_list"]
+    all_seeds = cfg["seed_list"]                       # correctness models ALWAYS train on the full seen pool
+    seeds = [int(s) for s in args.seeds.split(",")] if args.seeds else all_seeds  # which eval_seed*.pt / LOCO folds to evaluate
     mdir = ROOT / "results" / "metrics"
     mdir.mkdir(parents=True, exist_ok=True)
 
@@ -173,7 +175,7 @@ def main():
         return 1.0 - m6_pub.predict_proba(torch.tensor(ev, dtype=torch.float32))
 
     # =============== main benchmark (train on all-seen pool) ===============
-    blocks, correct, y_true, logits, family, groups = load_pool(cfg, seeds)
+    blocks, correct, y_true, logits, family, groups = load_pool(cfg, all_seeds)
     predictors = train_predictors(blocks, correct, groups, cfg, cal_name,
                                   PILOT_CONFIGS, MLP_CONFIGS, cfg["correctness_model"]["init_seeds"])
     platt_msp = predictors.pop("_platt_msp_cal")
@@ -270,7 +272,7 @@ def main():
     if not args.skip_loco:
         loco_rows = []
         for held in seeds:
-            tr_seeds = [x for x in seeds if x != held]
+            tr_seeds = [x for x in all_seeds if x != held]   # leave-one-classifier-out over the full seed set
             b2, c2, _, _, _, g2 = load_pool(cfg, tr_seeds)
             preds2 = train_predictors(b2, c2, g2, cfg, cal_name,
                                       ["m7_core", "m7_core_geom", "m6_behavior_ensemble"],
