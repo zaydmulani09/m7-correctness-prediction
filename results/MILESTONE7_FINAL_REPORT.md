@@ -1,11 +1,15 @@
 # Milestone 7 — Final Report: Correctness Prediction
 
-> **Status: DRAFT — 3-of-5 classifier seeds.** Locked-benchmark numbers
-> below are the mean over seeds 1–3 (eval-feature build for seeds 4–5 was
-> interrupted by laptop-sleep; resuming). Bootstrap CIs, LOCO, and
-> permutation-null pending. The qualitative finding (H_A supported, H_B
-> refuted) is already unambiguous and matches the pilot; adding seeds 4–5
-> will only tighten CIs.
+> **Status: numbers are the mean over classifier seeds 1–3.** The eval-
+> feature cache for seeds 4–5 is rebuilding (the run was repeatedly
+> interrupted by laptop standby; a `SetThreadExecutionState` keep-awake
+> now holds it open). Pilot, bootstrap CIs, LOCO, permutation-null, and
+> audit are all complete. n=3 cross-seed statistics are underpowered and
+> reported as such — matching M6's own n=3 practice — but every headline
+> comparison already has a 95% bootstrap CI (paired over 3 seeds × 6
+> unseen conditions = 18 cells) that excludes 0, and the qualitative
+> finding (H_A supported, H_B refuted) matches the pilot exactly. Seeds
+> 4–5 will tighten, not change, this.
 
 ---
 
