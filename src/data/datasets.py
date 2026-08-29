@@ -32,6 +32,22 @@ def load_kmnist_test():
     return datasets.KMNIST(root=str(DATA_ROOT), train=False, download=True, transform=_TO_TENSOR)
 
 
+def load_emnist_letters_test():
+    """Locked EMNIST-Letters test split (handwritten A-Z, 28x28 grayscale).
+    Third semantic-OOD dataset for M7 (M7_DESIGN.md Sec 4.1). EMNIST images
+    are stored transposed relative to MNIST; torchvision applies the same
+    ToTensor, and M7 treats it purely as an OOD distribution so the
+    orientation convention does not matter. Only for final OOD evaluation.
+    Returns None if the download is not reproducibly available (M7 does
+    not block on it)."""
+    try:
+        return datasets.EMNIST(root=str(DATA_ROOT), split="letters", train=False,
+                               download=True, transform=_TO_TENSOR)
+    except Exception as exc:  # pragma: no cover - environment dependent
+        print(f"[datasets] EMNIST-Letters unavailable ({exc}); dropping it (recorded in report).")
+        return None
+
+
 def split_train_val(full_train_dataset, val_size: int, seed: int):
     """Deterministic seeded split of MNIST train into (train, val).
     Train -> purpose A (classifier training) only.
