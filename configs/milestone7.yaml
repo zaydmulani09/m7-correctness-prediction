@@ -35,12 +35,12 @@ correctness_model:
   hidden2: 32
   dropout: 0.2
   lr: 0.001
-  epochs: 60
-  batch_size: 256
-  patience: 8
+  epochs: 30
+  batch_size: 512
+  patience: 4
   weight_decay: 0.0
   val_fraction: 0.2       # group-aware pool-train / pool-val split
-  init_seeds: [0, 1, 2]   # headline configs; diagnostics use [0]
+  init_seeds: [0]         # compute-scoping (Sec 15): MLP is a secondary check, logreg is primary
 
 calibration:
   candidates: [identity, temperature, platt, isotonic, beta]

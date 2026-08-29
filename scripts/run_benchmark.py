@@ -41,7 +41,10 @@ from src.evaluation.ood import fpr_at_95_tpr, ood_auprc, ood_auroc
 from src.evaluation.selective import aurc, eaurc, risk_at_coverage
 
 BLOCK_KEYS = ["msp", "behavior", "ensemble", "geometry", "response", "single_unc"]
-MLP_CONFIGS = ["m7_core", "m7_core_geom", "m6_behavior_ensemble", "simple_unc", "resp"]
+# MLP is the secondary "does capacity help" check; run it only on the
+# headline config (logreg is the primary model on all 11) -- compute-
+# scoping decision, M7_DESIGN.md Sec 15.
+MLP_CONFIGS = ["m7_core"]
 HEADLINE = ["msp_raw", "msp_platt", "temp_msp", "entropy", "mc_dropout", "ensemble_entropy",
             "m6_published", "simple_unc_logreg_cal", "m6_behavior_ensemble_logreg_cal",
             "m7_core_logreg_cal", "m7_core_mlp_cal", "m7_core_geom_logreg_cal"]
@@ -95,6 +98,7 @@ def all_metrics(pcp, correct, clean_pcp=None, is_ood=False):
 def train_predictors(blocks, correct, groups, cfg, cal_name, configs, mlp_configs, init_seeds):
     """Fit every (config, kind) on pool-train, calibrator on pool-calib.
     Returns dict name -> callable(feature_blocks_dict) -> pcp array."""
+    import time as _t
     tr, ca = gsplit(groups, 0.2, 0)
     preds = {}
     for config in configs:
@@ -103,6 +107,7 @@ def train_predictors(blocks, correct, groups, cfg, cal_name, configs, mlp_config
         i_fit, i_val = gsplit(groups[tr], 0.2, 0)
         kinds = ["logreg"] + (["mlp"] if config in mlp_configs else [])
         for kind in kinds:
+            _s = _t.time()
             seeds_here = init_seeds if kind == "mlp" else [0]
             models, cals = [], []
             for s in seeds_here:
@@ -117,6 +122,7 @@ def train_predictors(blocks, correct, groups, cfg, cal_name, configs, mlp_config
                     return np.mean([c.predict(m.predict_proba(X)) for m, c in zip(models, cals)], axis=0)
                 return fn
             preds[f"{config}_{kind}_cal"] = make_fn(models, cals, config)
+            print(f"  trained {config}_{kind} in {_t.time() - _s:.0f}s", flush=True)
     # Platt-MSP calibrator (fit on pool-calib MSP)
     platt = CALIBRATORS["platt"]().fit(blocks["msp"][ca, 0], correct[ca])
     preds["_platt_msp_cal"] = platt
@@ -276,7 +282,7 @@ def main():
             b2, c2, _, _, _, g2 = load_pool(cfg, tr_seeds)
             preds2 = train_predictors(b2, c2, g2, cfg, cal_name,
                                       ["m7_core", "m7_core_geom", "m6_behavior_ensemble"],
-                                      ["m7_core"], cfg["correctness_model"]["init_seeds"])
+                                      [], cfg["correctness_model"]["init_seeds"])  # LOCO: logreg only
             preds2.pop("_platt_msp_cal", None)
             for cname in cond_names:
                 cond = evals[held][cname]
