@@ -1,11 +1,11 @@
 # Milestone 7 — Design Document (Correctness Prediction)
 
-Status while this file is being written: **DRAFT.**
-Once Section 12 is marked FROZEN and this file is committed with the message
-`freeze: M7 protocol`, the protocol below is locked and may not change in
-response to any locked-evaluation result. Bugs may still be fixed (with a
-documented changelog entry + full rerun of affected experiments), but the
-*question*, *metrics*, *splits*, and *success criteria* are fixed at freeze.
+Status: **FROZEN** (mentor review round 1 applied — see Section 14).
+Committed with message `freeze: M7 protocol`. The protocol below is locked
+and may not change in response to any locked-evaluation result. Bugs may
+still be fixed (documented in Section 15 + full rerun of affected
+experiments), but the *question*, *metrics*, *splits*, *feature configs*,
+*baselines*, and *success criteria* are fixed.
 
 ---
 
@@ -176,6 +176,17 @@ gives a `P(correct)` that *means what it says* under shift and across
 classifiers — which MSP does not (its ECE goes from .004 clean to .31
 under contrast).
 
+**North-star discipline (mentor note, frozen).** The project's central
+task is and remains **C: predicting whether an individual classifier
+prediction is wrong, using only inference-time information.** Calibration
+matters *because the desired output is a probability of correctness* — it
+is the means, not the end. M7 must not drift into being primarily an
+OOD detector or a generic calibration study. Every M7 result is judged
+first on "does this help us know which predictions are wrong", and a
+calibration improvement that does not also preserve (or improve)
+error-ranking is explicitly **not** a solution to the core problem
+(see the final decision rule, Section 10.3).
+
 ---
 
 ## 2. Literature review (Phase 2)
@@ -270,7 +281,33 @@ Consulted to decide what M7 should test; each item changes a design choice.
 
 ## 3. M7 hypothesis and falsification plan (Phase 3)
 
-### 3.1 Primary hypothesis H_A (calibration)
+### 3.0 Unifying hypothesis (mentor note, frozen)
+
+> **Observable classifier behaviour under controlled, label-free
+> interventions contains information about prediction correctness beyond a
+> single-pass confidence score.**
+
+H_A and H_B below are **two tests of this one hypothesis**, not separate
+projects:
+
+- **H_A** asks whether *explicitly learning a calibrated predicted
+  correctness probability* (proper scoring rule, no rebalancing, post-hoc
+  calibration) improves **probability quality**.
+- **H_B** asks whether *perturbation-response behaviour* — the shape of a
+  prediction's confidence trajectory as a label-free intervention is
+  swept from weak to strong — provides **additional correctness-ranking
+  information** that a single forward-pass score cannot recover. Two
+  predictions can share an identical MSP yet decay very differently under
+  progressively stronger perturbation; H_B is the claim that this
+  difference is informative about which one is wrong.
+
+The single most important measurement for both is **incremental value**
+(Section 9.8): does M7 evidence carry correctness information that MSP —
+and Platt-scaled MSP, and M6 evidence — do not already carry? If M7's
+gains vanish once MSP is in the model, that is reported plainly as "the
+response curves mostly rediscover MSP".
+
+### 3.1 Test 1 — hypothesis H_A (calibration / probability quality)
 
 > A correctness predictor trained as **probability estimation** — proper
 > scoring rule (log loss / Brier), **no class rebalancing** (so outputs
@@ -286,12 +323,13 @@ Rationale: 0.2c shows the miscalibration is a *training-choice* artdefact
 (class balancing + no calibration head), not evidence that the task is
 impossible; and temp-scaled MSP is known (ref 5) to fail under shift.
 
-### 3.2 Secondary hypothesis H_B (incremental ranking information)
+### 3.2 Test 2 — hypothesis H_B (incremental ranking information)
 
 > Perturbation-response-curve features (and/or M6 behaviour+ensemble
 > evidence) contain **error-ranking information beyond MSP** — i.e.
 > `correct ~ MSP + response-curve` beats `correct ~ MSP` on validation
-> NLL and error-AUROC by a margin whose 95% bootstrap CI excludes zero.
+> NLL and error-AUROC by a margin whose 95% bootstrap CI excludes zero,
+> and ideally also beats `correct ~ Platt-MSP` and `correct ~ M6 evidence`.
 
 M3-M6 make H_B the *less* likely of the two. A clean falsification of H_B
 ("no feature set beats MSP for ranking") is an explicitly acceptable and
@@ -309,31 +347,48 @@ Pilot A — calibration on seen data:
 - If the calibrated M7 predictor cannot beat temp-MSP on **both** Brier
   and NLL on pool-val -> H_A looks weak; still proceed but flag.
 
-Pilot B — pseudo-unseen calibration transfer (the real gate):
+Pilot B — pseudo-unseen transfer (the real gate). The pilot's job is to
+answer **one** question: *does the new M7 information provide measurable
+incremental value beyond MSP and Platt-MSP on validation / held-out-family
+data?*
 - Reuse M6's leave-one-shift-family-out protocol (train on 2 of
   {gaussian_noise, rotation, blur}, "test" on the 3rd — this held-out
   family is a stand-in for a genuinely unseen shift; contrast/occlusion
-  stay locked).
-- Measure Brier/NLL/ECE + error-AUROC on the held-out family, averaged
-  over the 3 rotations and 5 classifier seeds.
-- **Gate:** if M7-calibrated does not improve mean Brier **and** mean NLL
-  over temp-MSP on the held-out family by an amount whose across-(seed x
-  fold) 95% bootstrap CI excludes zero, **and** does not regress
-  error-AUROC beyond CI -> **H_A is falsified cheaply.** Write the
-  negative result into the report, run the permutation-null + a minimal
-  locked-eval for completeness, and stop expanding. Do **not** proceed to
-  the full ablation grid.
+  stay locked). **Run each of the 3 folds exactly once. Do NOT iterate
+  design choices against held-out-family performance** — calibrator
+  choice, ladder spec, and `C`/architecture are fixed from Pilot A
+  (pool-val only) before Pilot B is looked at.
+- Measure, on the held-out family, averaged over 3 folds x 5 classifier
+  seeds: Brier, NLL, ECE, error-AUROC, error-AUPRC, AURC.
+- **Gate — H_A / H_B jointly falsified cheaply if BOTH:**
+  (i) the calibrated M7 model (`m7_core`) does **not** improve mean Brier
+  **and** mean NLL over **Platt-MSP** by an amount whose across-(seed x
+  fold) 95% bootstrap CI excludes 0; **and**
+  (ii) the incremental-value check below shows no feature superset beating
+  MSP on NLL **or** error-AUROC with CI excluding 0.
+  If the gate trips: write the negative result into the report, run the
+  permutation-null + a minimal locked-eval for completeness, **stop
+  expanding**, and use the outcome to shape M8 (Section 10.3). Do not add
+  architectures to try to rescue it.
+- If only (i) trips (calibration no better than Platt-MSP) but (ii) shows
+  ranking gain: proceed, but H_A is pre-flagged "likely refuted".
+- If only (ii) trips: proceed, H_B pre-flagged "likely refuted".
 
-Pilot C — incremental value (tests H_B):
-- On pool-val and on the Pilot-B held-out family: nested-model NLL/AUROC
-  for `MSP` vs `MSP + behavior_ensemble` vs `MSP + response_curve` vs
-  `MSP + response_curve + behavior_ensemble`.
-- If no superset beats `MSP` alone with CI excluding zero -> H_B falsified;
-  the full benchmark still runs (for H_A) but the "new features" ablations
-  are reported as null.
+Pilot C — incremental value (the core measurement, runs inside Pilot B):
+- On pool-val **and** on the Pilot-B held-out family: nested logistic
+  models, `correct ~`
+  `MSP` | `Platt-MSP` | `+ simple_unc` (entropy, margin, pred-class prob,
+  basic M6 uncertainty stats) | `+ behavior_ensemble` | `+ response_curve`
+  | `+ response_curve + behavior_ensemble`.
+- Report ΔNLL, ΔBrier, ΔECE, Δerror-AUROC, Δerror-AUPRC vs `MSP` and vs
+  `Platt-MSP`, each with 95% bootstrap CI.
+- The `simple_unc` step is decisive: if `+ response_curve` beats
+  `+ simple_unc` with CI excluding 0, the gain is genuinely from response
+  *behaviour*; if not, M7 is just "more versions of familiar uncertainty
+  statistics" and the report says so.
 
-Only if **Pilot B passes** does the full locked benchmark (Section 9.2+)
-run at full scale.
+Only if the Pilot-B gate does **not** trip does the full locked benchmark
+(Section 9.2+) run at full scale.
 
 ---
 
@@ -346,7 +401,16 @@ run at full scale.
   (`split_train_val(full_train, 6000, seed)`). Copied into M7, checksummed
   in the reproducibility manifest. Rationale: M7 is about the correctness
   predictor, not the classifier; reusing keeps M3-M6 comparability and
-  saves compute. **No classifier is retrained.**
+  isolates the effect of the new M7 method. **No classifier is retrained.**
+- **Scope label (mentor note, frozen):** because these 5 classifiers were
+  also used during M6 development, M7's cross-classifier (LOCO) results are
+  an **internal / controlled transfer evaluation**, not a fully
+  independent replication. It is the right design for M7 (clean A/B vs
+  M3-M6, single moving part = the M7 method). **A future milestone
+  (M8 or later) must repeat the transfer test on genuinely fresh
+  classifier instances that were never involved in M7 development** —
+  recorded here so it is not forgotten. M7 does not over-claim
+  independence.
 - Seen shift families (pool construction, from each classifier's *val*
   images): `gaussian_noise [0.1,0.2,0.3]`, `rotation [15,30,45]`,
   `blur [1,2,3]`, `clean`. Identical to M6.
@@ -419,25 +483,43 @@ run at full scale.
   `behavior[:,0]` and also read from the 168-dim vector for baselines.
 
 ### 5.2 New in M7 — perturbation-response curves (`src/confidence/response_curve.py`)
-- Perturbation ladder, **deliberately disjoint from every seen/unseen
-  shift family and from M6's 3 fixed probes**: additive Gaussian at
-  sigma in `[0.02, 0.05, 0.10, 0.15, 0.20]` (5 rungs) — chosen because
-  Gaussian *noise as a shift family* uses sigma `[0.1,0.2,0.3]`, i.e. the
-  ladder overlaps only at 0.10/0.20 which are already "seen"; to stay
-  fully disjoint the ladder uses a **different noise construction**
-  (per-pixel uniform in `[-a,a]`, `a in {0.02..0.20}`) rather than
-  Gaussian. Final ladder + construction fixed in the pilot and recorded
-  here before freeze.
-- Per rung, compute: MSP, entropy, top1-top2 margin, agreement-with-clean,
-  KL-to-clean. Curve features per example (label-free):
-  - slope of MSP vs perturbation strength (OLS),
-  - area under the MSP-retention curve,
-  - curvature (2nd-difference mean),
-  - half-fall strength (interpolated strength at which MSP drops to 50% of
-    clean, capped),
-  - agreement-at-max-strength, flip count across the ladder,
-  - same slope/AUC for entropy and margin.
-  ~15-20 scalars. Exact list frozen post-pilot.
+
+**Conceptual claim (H_B).** A classifier's response to controlled,
+label-free interventions may carry correctness information not recoverable
+from a single forward-pass score: two predictions with identical MSP can
+have very different confidence *trajectories* as the perturbation strength
+is swept up. The features below describe the *shape* of that trajectory.
+
+- **Perturbation ladder**, deliberately disjoint from every seen/unseen
+  shift family and from M6's 3 fixed probes: **per-pixel uniform noise**
+  `x + U(-a, a)` (a different construction from the Gaussian-noise shift
+  family, so there is no overlap), at `a in [0.02, 0.05, 0.10, 0.15,
+  0.20]` (5 rungs), clamped to the valid image range. The perturbation is
+  applied to the input only; it **never uses the ground-truth label** in
+  any way (no label-conditioned noise, no per-class scaling). Final
+  ladder + construction fixed in Pilot A and recorded here before freeze.
+- **Per rung** (rung 0 = clean), record: MSP, entropy, top1-top2 prob
+  margin, top1-top2 logit margin, predicted class, agreement-with-clean
+  prediction, KL(clean ‖ perturbed), max logit.
+- **Curve features per example** (all label-free):
+  - confidence (MSP) at each rung — the raw trajectory (5 scalars),
+  - MSP decay slope vs strength (OLS over the 5 rungs),
+  - integrated confidence / area under the MSP-retention curve,
+  - curvature (mean 2nd difference of the MSP trajectory),
+  - predicted-class stability = fraction of rungs whose prediction equals
+    the clean prediction,
+  - class-switch point = interpolated strength at first prediction flip
+    (capped at max strength if no flip),
+  - half-fall strength = interpolated strength at which MSP reaches 50% of
+    its clean value (capped),
+  - entropy response: value at max strength, slope, AUC,
+  - prob-margin response: value at max strength, slope,
+  - logit-margin response: value at max strength, slope,
+  - max-logit response: slope (absolute logit scale, complements the
+    softmax-saturated prob view),
+  - mean KL-to-clean across rungs, and KL at max strength,
+  - total flip count across the ladder.
+  ~28 scalars. Exact list frozen post-pilot in Section 14.
 - Cost: 5 extra forward passes per example (vs M6's 3). Cached to
   `results/raw/` once, reused across all configs.
 
@@ -459,13 +541,15 @@ run at full scale.
 | id | features |
 |---|---|
 | `msp` | MSP only (1) |
+| `simple_unc` | MSP, entropy, top1-top2 prob margin, predicted-class prob, + basic M6 single-pass uncertainty scalars (~8). **The key control**: familiar single-pass uncertainty, no response behaviour. |
 | `msp_unc` | 13 single-pass + 7 MC uncertainty scalars (M5-best set, 20) |
 | `m6_behavior` | M6 behaviour (38) |
 | `m6_behavior_ensemble` | M6 behaviour + ensemble (47) |
 | `m6_full` | M6 behaviour + ensemble + geometry (55) |
-| `resp` | response-curve only (~18) |
+| `resp` | response-curve only (~28) |
 | `resp_msp` | response-curve + MSP |
-| `m7_core` | MSP + M6 behaviour + ensemble + response-curve (~104) |
+| `simple_unc_resp` | `simple_unc` + response-curve (isolates the response-behaviour contribution over familiar uncertainty) |
+| `m7_core` | MSP + M6 behaviour + ensemble + response-curve (~114) |
 | `m7_core_geom` | m7_core + geometry |
 | `m7_core_env` | m7_core + environment aggregates (ablation) |
 
@@ -497,6 +581,13 @@ new exotic losses, meta-learning outer loops. The prompt's "behaviour
 meta-model" idea is operationalised as the response-curve features + the
 env-aggregate ablation, not as a heavyweight architecture.
 
+**Small-enough-to-interpret rule (mentor note, frozen).** The whole M7
+model set is: **one strong correctness model (`mlp`), one simple model
+(`logreg`)**, the frozen feature-family ablations in 5.4, the Section-7
+baselines, and rigorous evaluation. No hyperparameter sweep beyond the
+single `C` / early-stopping choices named above. M3-M6 already showed
+added complexity does not buy generalisation; M7 does not re-test that.
+
 ---
 
 ## 7. Baselines (all evaluated on every locked condition)
@@ -508,13 +599,19 @@ env-aggregate ablation, not as a heavyweight architecture.
 4. **Entropy** — `1 - normalised entropy`.
 5. **MC-Dropout** — mean-softmax MSP over 10 passes (M6's `mc_msp`).
 6. **Ensemble entropy** — `1 - meanprob entropy / log C` (5 classifiers).
-7. **M6 best evidence, recalibrated** — `m6_behavior_ensemble` logreg
+7. **`simple_unc` model, calibrated** — a correctness predictor on the
+   `simple_unc` config (MSP + entropy + margin + predicted-class prob +
+   basic M6 single-pass stats), M7 training recipe + calibrator. **The
+   critical baseline (mentor note):** M7 must beat *this* to show its
+   improvement comes from response *behaviour* and not merely from handing
+   a model more versions of familiar single-pass uncertainty statistics.
+8. **M6 best evidence, recalibrated** — `m6_behavior_ensemble` logreg
    retrained M7-style (no rebalancing) + calibrator. (The apples-to-apples
    "does M7's *new* stuff beat M6's *old* stuff under M7's *new* training
    recipe" control.)
-8. **M6 best evidence, as-published** — M6's `class_weight="balanced"`
+9. **M6 best evidence, as-published** — M6's `class_weight="balanced"`
    logreg, no calibration. (Shows the size of the training-recipe effect.)
-9. **ORACLE / ANALYSIS-ONLY** — per-condition empirical reliability curve
+10. **ORACLE / ANALYSIS-ONLY** — per-condition empirical reliability curve
    (bin predictions by a base score, read off empirical accuracy on the
    *evaluation* set). Not deployable, never a comparison winner; used only
    to draw the "best achievable calibration on this eval set" reference on
@@ -593,11 +690,31 @@ clean / unseen mean, vs MSP / entropy / MC-dropout / ensemble / M6.
 calibration-layer effect) | `m7_core` trained **with** class rebalancing
 (isolates the H_A training-recipe effect).
 
-### 9.8 Incremental value (mandatory, tests H_B)
-Nested logistic models on pool-val and on unseen conditions:
-`correct ~ MSP` ; `+ M6 behavior_ensemble` ; `+ response_curve` ;
-`+ both`. Compare NLL, Brier, ECE, AUROC, AURC; report Δ with 95% CI.
-Honest null reported if no superset beats `MSP`.
+### 9.8 Incremental value (THE central comparison — mentor note)
+The scientific question is not "M7 > MSP" but "**does M7 evidence contain
+correctness information that MSP does not already contain**". Nested
+logistic models, `correct ~`, evaluated on pool-val, the leave-one-family
+held-out family, and each locked unseen condition:
+
+| step | model |
+|---|---|
+| base | `MSP` |
+| calibrated base | `Platt-MSP` |
+| familiar unc | `+ simple_unc` (entropy, margin, pred-class prob, basic M6 stats) |
+| M6 evidence | `+ m6_behavior_ensemble` |
+| response behaviour | `+ response_curve` |
+| combined | `+ response_curve + m6_behavior_ensemble` |
+
+Report ΔNLL, ΔBrier, ΔECE, Δerror-AUROC, Δerror-AUPRC, ΔAURC for each step
+vs **`MSP`**, vs **`Platt-MSP`**, and `response_curve` vs `simple_unc`,
+each with 95% bootstrap CI. Decision reporting:
+- if `+ response_curve` does not beat `MSP` -> response curves add nothing;
+- if it beats `MSP` but not `Platt-MSP` -> the gain is calibration, not
+  new ranking information;
+- if it beats `MSP` but not `+ simple_unc` -> the gain is "more familiar
+  uncertainty stats", not response *behaviour*;
+- if it beats all three -> genuine new correctness information. **State
+  whichever of these is true, plainly.**
 
 ### 9.9 Permutation-null — Section 4.4. **Gate.**
 
@@ -615,34 +732,51 @@ Honest null reported if no superset beats `MSP`.
 
 ## 10. Success criteria (pre-registered, frozen)
 
-M7 does **not** succeed merely by `AUROC > MSP`. Nor does it fail merely
-by `AUROC <= MSP`.
+M7 does **not** succeed merely by `AUROC > MSP`, and does **not** fail
+merely by `AUROC <= MSP`. Success is **multi-objective** (mentor note): a
+meaningful gain in probability quality **with no meaningful regression in
+error ranking**, and preserved transfer. A method that improves ECE only
+by becoming **less discriminative** (compressing the score range — the
+ref-2 failure mode) does **not** count as success, no matter how good its
+ECE looks.
 
-**H_A is SUPPORTED iff all of:**
+### 10.1 H_A (calibration / probability quality) — SUPPORTED iff all of:
 1. On the unseen-shift conditions (contrast x3 + occlusion x3), the best
-   M7 config improves **mean Brier and mean NLL** over both raw MSP and
+   M7 config improves **mean Brier and mean NLL** over raw MSP and over
    temperature-scaled MSP, with the across-(seed x condition) 95%
-   bootstrap CI of the improvement excluding 0, on **>= 4 of the 6**
-   unseen conditions for Brier and **>= 4 of 6** for NLL.
-2. It also improves mean Brier/NLL over **Platt-scaled MSP** on at least
-   3 of the 6 (this is the hard bar — beating an already-calibrated MSP).
-3. Error-AUROC and AURC do **not** regress vs MSP by more than CI on any
-   unseen condition (ref 2 guardrail).
-4. The LOCO Brier/NLL gap for the winning config is within +-0.01
-   (absolute) — calibration advantage transfers across classifiers.
-5. ECE at unseen-shift mean is lower than raw MSP's.
+   bootstrap CI of the improvement excluding 0, on **>= 4 of 6** unseen
+   conditions (each of Brier and NLL).
+2. It is **at least competitive with Platt-scaled MSP** on Brier/NLL at
+   the unseen-shift mean — defined as: not worse by more than CI on the
+   mean. (Beating Platt-MSP is a *strong* result and is highlighted if it
+   happens, but is **not required** — mentor note point 3.)
+3. **No meaningful ranking regression:** error-AUROC, error-AUPRC, and
+   AURC do not regress vs MSP by more than the 95% CI on any unseen
+   condition, and the M7 score range (std of PCP, and 5th-95th pct
+   spread) is **not materially narrower** than MSP's — guards against the
+   "calibrated by flattening" artefact.
+4. **Transfer preserved:** the LOCO Brier/NLL gap for the winning config
+   is within +-0.01 absolute; ECE at unseen-shift mean is <= raw MSP's.
 
-**H_A is REFUTED** if the Pilot-B gate fails, or if after the full
-benchmark criterion 1 fails.
+### 10.2 H_B (incremental ranking information) — SUPPORTED iff:
+In Section 9.8, `+ response_curve` beats **`MSP`**, **`Platt-MSP`**, and
+**`+ simple_unc`** on unseen-condition NLL **and** error-AUROC, each with
+95% bootstrap CI excluding 0. If it beats `MSP` but not `simple_unc`,
+report "gain is familiar uncertainty, not response behaviour". If it
+beats nothing, report "MSP is the per-example ranking ceiling on this
+benchmark".
 
-**H_B is SUPPORTED iff:** in Section 9.8, `MSP + response_curve` (or
-`+ both`) beats `MSP` on validation **and** unseen-condition NLL and
-error-AUROC with 95% CI excluding 0. Otherwise **H_B is REFUTED** and the
-report states plainly that MSP is the per-example ranking ceiling on this
-benchmark.
+### 10.3 Final decision rule (mentor note, frozen)
+| outcome | reading | feeds M8 as |
+|---|---|---|
+| wins calibration, loses ranking | interesting calibration result, **NOT** a solution to the core task | "probability quality is improvable post-hoc; ranking ceiling unmoved — pursue abstention-policy / conformal angle" |
+| wins ranking, not calibration | interesting correctness-ranking result, probability quality still open | "response behaviour carries signal — invest in extracting it; calibration is a separate fix" |
+| wins **both**, transfer preserved | **strongest evidence yet** we are learning something real about classifier correctness | "scale it: fresh classifiers (M8), harder shifts, bigger backbones" |
+| loses to MSP/entropy again | current observable evidence is **insufficient** | "do NOT manufacture complexity — M8 changes the *information available* (e.g. small amount of target-domain labels, temporal signals, model internals under a transfer-safe scheme)" |
 
 Both `H_A refuted` and `H_B refuted` are valid, publishable milestone
-outcomes and feed M8.
+outcomes. The pilot may refute early (Section 3.3 gate); that is a
+first-class result, not a failure of the milestone.
 
 ---
 
@@ -702,13 +836,15 @@ classifier is wrong" model?*
 | 1 | "Learn a representation of classifier behaviour" — how heavy a model? | Operationalised as *features* (response-curve + env-aggregate), not a heavy architecture. logreg/mlp only. Avoids repeating M3-M5's "more capacity hurt generalisation". |
 | 2 | Is M7 allowed a 3rd OOD dataset? | Yes, EMNIST-Letters, **locked**, evaluation-only, dropped without blocking if not reproducibly downloadable. |
 | 3 | Where is the calibrator fit? | correctness-model **val** split only (or cross-fitted within train+val); never on locked data; frozen choice from pilot. |
-| 4 | Retrain classifiers? | No. Reuse M6's 5 checkpoints verbatim for M3-M6 comparability. |
+| 4 | Retrain classifiers? | No. Reuse M6's 5 checkpoints verbatim for M3-M6 comparability. LOCO is labelled an **internal/controlled** transfer eval, not independent replication; M8+ must use fresh classifiers (Section 4.1). |
 | 5 | Class rebalancing? | **No** for M7 models — that is the H_A intervention. A rebalanced variant is kept as one ablation to measure the effect. |
 | 6 | Seed count for correctness models | 3 init seeds for headline configs, 1 for diagnostics, always reported, never silently cut. Classifier seeds stay 5. |
 | 7 | Does geometry belong in the headline M7 config? | No — it is an OOD-detection (task A) signal (Section 0.4); kept as `m7_core_geom` ablation + OOD-detection control. |
 | 8 | response-curve perturbation vs "seen Gaussian noise" overlap | Use per-pixel uniform noise (different construction) on a disjoint strength ladder; final ladder fixed in pilot, recorded here. |
 | 9 | AURC cross-condition comparability (ref 8) | Always report accuracy + EAURC alongside AURC; no bare cross-condition AURC claims. |
-| 10 | "Beat MSP" — which MSP? | Success criterion requires beating **raw MSP, temp-MSP, and (softer bar) Platt-MSP**. Platt-MSP is the honest bar for a calibration claim. |
+| 10 | "Beat MSP" — which MSP? | Success requires beating **raw MSP and temp-MSP** on calibration and being **at least competitive with Platt-MSP** (not required to beat it — mentor note point 3). Incremental-value (9.8) additionally compares vs Platt-MSP, `simple_unc`, and M6 evidence. |
+| 11 | Is calibration alone a "solution"? | **No** (mentor note point 10 / Section 10.3). A calibration win with a ranking loss is reported as an interesting calibration result, explicitly NOT a solution to task C. |
+| 12 | Could M7 game ECE by flattening scores? | Guarded: Section 10.1(3) requires the PCP score range not be materially narrower than MSP's, and ranking metrics not regress. |
 
 ---
 
@@ -728,10 +864,42 @@ classifier is wrong" model?*
 
 ---
 
-## 14. Changelog (post-freeze edits — bugs only)
+## 14. Changelog
+
+**Pre-freeze — mentor review round 1** (applied before any training):
+1. Added explicit north-star discipline note (Section 1): task C stays
+   central, calibration is the means not the end.
+2. Unified H_A and H_B under one hypothesis (Section 3.0); relabelled as
+   Test 1 / Test 2 of "observable behaviour under label-free interventions
+   carries correctness info beyond a single-pass score".
+3. Labelled M6-classifier reuse an internal/controlled transfer eval;
+   committed M8+ to fresh classifiers (Section 4.1).
+4. Success criteria rewritten multi-objective (Section 10): Platt-MSP is
+   now a "competitive with", not "must beat", bar; added the
+   less-discriminative / score-range guard; added the 4-way final
+   decision rule (10.3).
+5. Expanded response-curve feature list to ~28 scalars incl. per-rung
+   trajectory, class-switch point, entropy/margin/logit responses
+   (Section 5.2); explicit "perturbation never uses the label" note.
+6. Added `simple_unc` feature config + calibrated-`simple_unc` baseline
+   (Section 5.4 / 7 item 7): isolates response-behaviour gain from
+   "more familiar uncertainty stats".
+7. Rewrote incremental value (Section 9.8) as the central comparison with
+   the full nested ladder vs MSP / Platt-MSP / simple_unc / M6 evidence.
+8. Pilot reframed (Section 3.3) around incremental value beyond
+   MSP/Platt-MSP; "run each fold once, do not iterate against held-out
+   family" made explicit.
+
+## 15. Post-freeze changelog (bugs only)
 
 _(none yet)_
 
 ---
 
-## FREEZE STATUS: NOT FROZEN — awaiting mentor review of this design.
+## FREEZE STATUS: **FROZEN** at commit of this edit (message `freeze: M7
+protocol`). Question, metrics, splits, feature configs, baselines, and
+success criteria (Sections 3-10) are locked. Only Section 15 bug entries
++ full reruns of affected experiments may change results hereafter.
+Locked eval conditions (contrast, occlusion, Fashion-MNIST, KMNIST,
+EMNIST-Letters, LOCO folds) are not to be altered after any result is
+seen.

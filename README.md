@@ -18,4 +18,4 @@ calibrated than MSP/temperature-scaled MSP under shift while retaining M6's
 cross-classifier transfer.
 
 See [`results/M7_DESIGN.md`](results/M7_DESIGN.md) for the frozen protocol.
-Status: **design phase — protocol not yet frozen, nothing trained.**
+Status: **protocol FROZEN** (see results/M7_DESIGN.md Section 14). Implementation + pilot next.
