@@ -1,10 +1,15 @@
+import os
 from pathlib import Path
 
 import torch
 from torch.utils.data import Subset
 from torchvision import datasets, transforms
 
-DATA_ROOT = Path(__file__).resolve().parents[2] / "data_cache"
+# Prefer M7_DATA_ROOT (kept OUTSIDE the OneDrive-synced tree -- syncing a
+# multi-GB torchvision cache stalls file reads). Falls back to the repo's
+# data_cache (which may itself be a symlink to the real location).
+DATA_ROOT = Path(os.environ.get("M7_DATA_ROOT",
+                                Path(__file__).resolve().parents[2] / "data_cache"))
 
 _TO_TENSOR = transforms.ToTensor()
 
