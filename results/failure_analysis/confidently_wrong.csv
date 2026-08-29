@@ -1,0 +1,11 @@
+condition,n_confidently_wrong,n_total,rate
+clean,18,10000,0.0018
+contrast_sev0.3,28,10000,0.0028
+contrast_sev0.5,32,10000,0.0032
+contrast_sev0.7,23,10000,0.0023
+occlusion_sev4,33,10000,0.0033
+occlusion_sev8,182,10000,0.0182
+occlusion_sev12,392,10000,0.0392
+fashion_ood,453,10000,0.0453
+kmnist_ood,837,10000,0.0837
+emnist_ood,1569,10000,0.1569

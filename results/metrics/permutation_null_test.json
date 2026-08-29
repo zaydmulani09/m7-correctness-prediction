@@ -1,0 +1,36 @@
+{
+  "description": "m7_core logreg trained on SHUFFLED pool-train correctness labels; evaluated on REAL pool-val labels.",
+  "base_rate_correct": 0.8580666780471802,
+  "constant_predictor_brier": 0.12117955833673477,
+  "group_overlap_train_val": 0,
+  "row_shuffle": {
+    "m7_core": {
+      "auroc": 0.5724127937412975,
+      "brier": 0.1208393122591808,
+      "nll": 0.4056284041290251,
+      "pred_std": 0.004611364442261205
+    },
+    "msp_only_reference": {
+      "auroc": 0.8632264953236296,
+      "brier": 0.12091993002806806,
+      "nll": 0.4058653179944954,
+      "pred_std": 0.000787805183581746
+    },
+    "note": "AUROC here is a scale-invariance artefact -- msp_only_reference shows a single monotonic feature alone already yields ~raw-MSP AUROC under a shuffle. Not gated; Brier is the honest check."
+  },
+  "group_shuffle": {
+    "m7_core": {
+      "auroc": 0.4854284396379066,
+      "brier": 0.12126895687007894,
+      "nll": 0.4073633516871946,
+      "pred_std": 0.005432276802427587
+    },
+    "note": "residual per-row correlation destroyed; this AUROC IS gated."
+  },
+  "sanity_auroc_vs_random_val": 0.4999211553219298,
+  "PASS": true,
+  "gate": {
+    "group_shuffle_auroc_below_0.55": true,
+    "no_shuffle_brier_beats_constant": true
+  }
+}

@@ -1,0 +1,11 @@
+condition,n_wrongly_rejected,n_correct,rate
+clean,0,9838,0.0
+contrast_sev0.3,0,9735,0.0
+contrast_sev0.5,0,9816,0.0
+contrast_sev0.7,0,9834,0.0
+occlusion_sev4,0,9774,0.0
+occlusion_sev8,0,9109,0.0
+occlusion_sev12,4,7696,0.0005197505197505198
+fashion_ood,1,1552,0.0006443298969072165
+kmnist_ood,25,799,0.03128911138923655
+emnist_ood,2,383,0.005221932114882507

@@ -1,0 +1,17 @@
+{
+  "calibrator": "beta",
+  "seeds": {
+    "1": {
+      "temperature": 1.0013253688812256,
+      "conditions": {}
+    },
+    "2": {
+      "temperature": 0.9986922740936279,
+      "conditions": {}
+    },
+    "3": {
+      "temperature": 0.9999911189079285,
+      "conditions": {}
+    }
+  }
+}
