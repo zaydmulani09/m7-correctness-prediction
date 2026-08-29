@@ -6,7 +6,7 @@ cached locked conditions from build_eval_features.py.
 
 Outputs (results/metrics/):
   correctness_metrics.csv   per method x condition x classifier-seed
-  calibration_transfer.csv  Brier/NLL/ECE/AUROC/AURC at ID/seen/unseen/OOD
+  calibration_metrics.csv  Brier/NLL/ECE/AUROC/AURC at ID/seen/unseen/OOD
   loco_results.csv          same-classifier vs held-out-classifier
   incremental_value.csv     nested ladder vs MSP / Platt-MSP
   probability_bins.csv      decile predicted-vs-empirical
@@ -167,8 +167,9 @@ def main():
                         "m6_behavior_ensemble_logreg.pt", weights_only=False)
 
     def m6_pub_score(cb):
-        from src.confidence.feature_families import select_family
-        ev = np.concatenate([cb["behavior"], cb["ensemble"], cb["geometry"]], axis=1)
+        # M6 'm6_behavior_ensemble_logreg' was trained on behaviour+ensemble
+        # (47 dims), class_weight='balanced', target = P(incorrect).
+        ev = np.concatenate([cb["behavior"], cb["ensemble"]], axis=1)
         return 1.0 - m6_pub.predict_proba(torch.tensor(ev, dtype=torch.float32))
 
     # =============== main benchmark (train on all-seen pool) ===============
@@ -237,7 +238,7 @@ def main():
     df["cgroup"] = df["condition"].map(group_of)
     ct = (df.groupby(["method", "cgroup"])[["brier", "nll", "ece", "adaece", "err_auroc", "aurc", "pcp_std"]]
           .mean().reset_index())
-    ct.to_csv(mdir / "calibration_transfer.csv", index=False)
+    ct.to_csv(mdir / "calibration_metrics.csv", index=False)
 
     # ---- incremental value (nested ladder, trained on seen pool) ----
     tr, _ = gsplit(groups, 0.2, 0)

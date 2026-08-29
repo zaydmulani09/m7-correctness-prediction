@@ -112,7 +112,7 @@ def main():
         fig.tight_layout(); fig.savefig(PLOT / "probability_histograms.png", dpi=120); plt.close(fig)
 
     # ---- calibration-transfer plot
-    ct = pd.read_csv(MET / "calibration_transfer.csv")
+    ct = pd.read_csv(MET / "calibration_metrics.csv")
     order = ["ID_clean", "unseen_shift", "fashion_ood", "kmnist_ood", "emnist_ood"]
     fig, ax = plt.subplots(figsize=(8, 4))
     for m in ("msp_raw", "msp_platt", "m6_behavior_ensemble_logreg_cal", "m7_core_logreg_cal", "m7_core_mlp_cal"):
