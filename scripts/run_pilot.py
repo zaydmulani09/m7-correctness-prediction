@@ -66,6 +66,12 @@ def sub(blocks, idx):
     return {k: v[idx] for k, v in blocks.items()}
 
 
+def gsplit(groups_np, frac, seed):
+    """grouped_split_indices -> (train_idx, val_idx) as numpy int arrays."""
+    a, b = grouped_split_indices(torch.as_tensor(groups_np), frac, seed)
+    return a.numpy(), b.numpy()
+
+
 def all_metrics(pcp, correct):
     pcp = np.clip(np.asarray(pcp, float), 1e-7, 1 - 1e-7)
     correct = np.asarray(correct, float)
@@ -94,8 +100,7 @@ def fit_correctness(blocks, meta, tr, ca, ev, config, kind, cfg, init_seed, cali
     Xca, yca = assemble(sub(blocks, ca), config), meta["correct"][ca]
     Xev = assemble(sub(blocks, ev), config)
     # inner group split of tr for C-selection / early stopping
-    g_tr = meta["group"][tr]
-    i_fit, i_val = grouped_split_indices(torch.tensor(g_tr), 0.2, init_seed)
+    i_fit, i_val = gsplit(meta["group"][tr], 0.2, init_seed)
     model = MODEL_CTORS[kind](seed=init_seed, cfg=cfg["correctness_model"])
     model.fit(Xtr[i_fit], ytr[i_fit], Xtr[i_val], ytr[i_val])
     raw_ca = model.predict_proba(Xca)
@@ -107,10 +112,9 @@ def fit_correctness(blocks, meta, tr, ca, ev, config, kind, cfg, init_seed, cali
 # --------------------------------------------------------------------------- #
 def pilot_A(blocks, meta, n, cfg):
     seed = 0
-    g = torch.tensor(meta["group"])
-    rest, poolval = grouped_split_indices(g, 0.2, seed)
-    tr, calib = grouped_split_indices(g[rest], 0.2, seed + 1)
-    tr, calib, poolval = rest[tr], rest[calib], poolval
+    rest, poolval = gsplit(meta["group"], 0.2, seed)
+    tr_i, calib_i = gsplit(meta["group"][rest], 0.2, seed + 1)
+    tr, calib = rest[tr_i], rest[calib_i]
     y_pv = meta["correct"][poolval]
     out = {"methods": {}, "calibrator_selection": {}}
 
@@ -129,8 +133,7 @@ def pilot_A(blocks, meta, n, cfg):
 
     # m7_core raw scores -> pick calibrator by pool-val NLL
     Xtr = assemble(sub(blocks, tr), "m7_core")
-    gi = meta["group"][tr]
-    i_fit, i_val = grouped_split_indices(torch.tensor(gi), 0.2, seed)
+    i_fit, i_val = gsplit(meta["group"][tr], 0.2, seed)
     lr = MODEL_CTORS["logreg"](seed=seed, cfg=cfg["correctness_model"])
     lr.fit(Xtr[i_fit], meta["correct"][tr][i_fit], Xtr[i_val], meta["correct"][tr][i_val])
     raw_calib = lr.predict_proba(assemble(sub(blocks, calib), "m7_core"))
@@ -175,8 +178,7 @@ def pilot_BC(blocks, meta, cfg, calibrator_name):
             clf = meta["clf"] == s
             tr_all = np.where(clf & np.isin(meta["family"], list(train_fids)))[0]
             ev = np.where(clf & (meta["family"] == test_fid))[0]
-            g = torch.tensor(meta["group"][tr_all])
-            i_tr, i_ca = grouped_split_indices(g, 0.2, 0)
+            i_tr, i_ca = gsplit(meta["group"][tr_all], 0.2, 0)
             tr, ca = tr_all[i_tr], tr_all[i_ca]
             y_ev = meta["correct"][ev]
 
