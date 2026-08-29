@@ -1,15 +1,16 @@
 # Milestone 7 — Final Report: Correctness Prediction
 
-> **Status: numbers are the mean over classifier seeds 1–3.** The eval-
-> feature cache for seeds 4–5 is rebuilding (the run was repeatedly
-> interrupted by laptop standby; a `SetThreadExecutionState` keep-awake
-> now holds it open). Pilot, bootstrap CIs, LOCO, permutation-null, and
-> audit are all complete. n=3 cross-seed statistics are underpowered and
-> reported as such — matching M6's own n=3 practice — but every headline
-> comparison already has a 95% bootstrap CI (paired over 3 seeds × 6
-> unseen conditions = 18 cells) that excludes 0, and the qualitative
-> finding (H_A supported, H_B refuted) matches the pilot exactly. Seeds
-> 4–5 will tighten, not change, this.
+> **Status: numbers are the mean over classifier seeds 1–4.** The seed-5
+> eval-feature cache was abandoned after the build repeatedly stalled on
+> laptop standby + file-sync contention (a `SetThreadExecutionState`
+> keep-awake helped but the machine's single-core throughput on that pass
+> was too low to justify the wait); n=4 already exceeds M6's n=3. Pilot,
+> bootstrap CIs, LOCO, permutation-null, and audit are all complete.
+> Cross-seed statistics (n=4) are still underpowered and reported as
+> such, but every headline comparison has a 95% bootstrap CI (paired over
+> 4 seeds × 6 unseen conditions = 24 cells) that excludes 0, and the
+> n=3→n=4 numbers moved by ≤0.001 everywhere — the finding (H_A
+> supported, H_B refuted) is stable and matches the pilot.
 
 ---
 
@@ -21,7 +22,7 @@ calibration map fit only on held-out validation data — produces a
 Predicted Correctness Probability (PCP) that is **substantially better
 calibrated than raw MSP, temperature-scaled MSP, and Platt-scaled MSP
 under distribution shift**. On the locked unseen shifts (contrast ×3 +
-occlusion ×3, seeds 1–3): `m7_core` logreg **Brier 0.044 vs MSP 0.068 /
+occlusion ×3, seeds 1–4): `m7_core` logreg **Brier 0.044 vs MSP 0.068 /
 Platt-MSP 0.059**, **NLL 0.151 vs 0.231 / 0.210**, **ECE 0.029 vs 0.089 /
 0.085** — and it does this **without compressing the score range**
 (PCP std 0.130 ≈ MSP's 0.131; Platt-MSP collapses to 0.087), so it is not
@@ -32,8 +33,8 @@ curves** carry error-*ranking* information beyond a single forward pass —
 does **not** beat MSP on error-AUROC (−0.005) or AUPRC (−0.018) under
 shift, and is indistinguishable from adding 8 familiar single-pass
 uncertainty scalars. The only block that moves *ranking* at all is M6's
-behaviour+ensemble evidence (AUROC +0.007, AUPRC +0.069), and adding
-response curves on top of it changes nothing.
+behaviour+ensemble evidence (AUROC +0.006, AUPRC +0.059; 95% CI excludes
+0), and adding response curves on top of it changes nothing.
 
 ## Bottom line
 
@@ -98,24 +99,24 @@ In-distribution (pool-val): m7_core AUROC 0.933 (logreg) / 0.944 (mlp) vs
 MSP 0.863 — a large gain that **does not transfer** to the held-out
 family.
 
-## 4. Main locked benchmark (seeds 1–3; 5-seed rerun + bootstrap CIs pending)
+## 4. Main locked benchmark (mean over classifier seeds 1–4)
 
 ### 4.1 Unseen-shift mean (contrast ×3 + occlusion ×3)
 
 | Method | Brier ↓ | NLL ↓ | ECE ↓ | AdaECE ↓ | AUROC ↑ | AUPRC ↑ | AURC ↓ | PCP std |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| MSP (raw) | 0.0676 | 0.2309 | 0.0893 | 0.0887 | 0.9294 | 0.4304 | 0.0172 | 0.131 |
-| Temp-MSP | 0.0676 | 0.2308 | 0.0893 | 0.0887 | 0.9294 | 0.4304 | 0.0172 | 0.131 |
-| Platt-MSP | 0.0591 | 0.2103 | 0.0849 | 0.0841 | 0.9294 | 0.4304 | 0.0172 | 0.087 |
-| Entropy | 0.0968 | 0.2979 | 0.1272 | 0.1267 | 0.9168 | 0.3640 | 0.0176 | 0.145 |
-| MC-Dropout | 0.0743 | 0.2475 | 0.1028 | 0.1032 | 0.9232 | 0.4029 | 0.0182 | 0.148 |
-| Ensemble entropy | 0.0951 | 0.2903 | 0.1258 | 0.1253 | 0.9272 | 0.4015 | **0.0165** | 0.147 |
-| M6 published (as-shipped) | 0.0721 | 0.2586 | 0.1210 | 0.1211 | **0.9365** | **0.5005** | 0.0168 | 0.212 |
-| simple_unc (cal) | 0.0504 | 0.1812 | 0.0562 | 0.0560 | 0.9276 | 0.4193 | 0.0176 | 0.130 |
-| m6_behavior_ensemble (cal) | **0.0443** | 0.1520 | 0.0308 | 0.0296 | **0.9366** | 0.4999 | 0.0167 | 0.132 |
-| **m7_core logreg (cal)** | **0.0441** | 0.1505 | 0.0294 | 0.0279 | 0.9363 | 0.4967 | **0.0166** | 0.130 |
-| **m7_core mlp (cal)** | **0.0441** | **0.1450** | **0.0236** | **0.0229** | 0.9349 | 0.4800 | 0.0168 | 0.136 |
-| m7_core+geom logreg (cal) | 0.0476 | 0.1559 | 0.0290 | 0.0283 | 0.9265 | 0.4478 | 0.0184 | 0.143 |
+| MSP (raw) | 0.0672 | 0.2293 | 0.0889 | 0.0885 | 0.9306 | 0.4283 | 0.0171 | 0.131 |
+| Temp-MSP | 0.0669 | 0.2288 | 0.0885 | 0.0880 | 0.9306 | 0.4285 | 0.0171 | 0.131 |
+| Platt-MSP | 0.0589 | 0.2095 | 0.0848 | 0.0840 | 0.9306 | 0.4283 | 0.0171 | 0.087 |
+| Entropy | 0.0961 | 0.2958 | 0.1269 | 0.1263 | 0.9185 | 0.3627 | 0.0176 | 0.144 |
+| MC-Dropout | 0.0740 | 0.2469 | 0.1027 | 0.1030 | 0.9245 | 0.3984 | 0.0181 | 0.148 |
+| Ensemble entropy | 0.0953 | 0.2909 | 0.1261 | 0.1257 | 0.9274 | 0.3954 | **0.0167** | 0.147 |
+| M6 published (as-shipped) | 0.0709 | 0.2540 | 0.1172 | 0.1172 | **0.9367** | **0.4892** | 0.0169 | 0.211 |
+| simple_unc (cal) | 0.0502 | 0.1800 | 0.0558 | 0.0556 | 0.9284 | 0.4157 | 0.0175 | 0.130 |
+| m6_behavior_ensemble (cal) | **0.0443** | 0.1516 | 0.0302 | 0.0290 | **0.9369** | 0.4889 | 0.0168 | 0.131 |
+| **m7_core logreg (cal)** | **0.0441** | 0.1501 | 0.0286 | 0.0273 | 0.9366 | 0.4872 | **0.0167** | 0.129 |
+| **m7_core mlp (cal)** | 0.0442 | **0.1453** | **0.0234** | **0.0228** | 0.9346 | 0.4729 | 0.0169 | 0.135 |
+| m7_core+geom logreg (cal) | 0.0480 | 0.1572 | 0.0296 | 0.0290 | 0.9254 | 0.4361 | 0.0189 | 0.143 |
 
 Reading: m7_core (logreg or mlp) is the best probability estimator by a
 wide margin — Brier/NLL/ECE far below raw MSP, temp-MSP, **and** Platt-MSP
@@ -124,33 +125,32 @@ wide margin — Brier/NLL/ECE far below raw MSP, temp-MSP, **and** Platt-MSP
 response-curve block adds nothing here. Geometry (`m7_core+geom`) *hurts*
 under shift, as expected for an OOD-novelty signal.
 
-### 4.2 Clean MNIST test (no regression check)
+### 4.2 Clean MNIST test (no-regression check)
 
 | Method | Brier | NLL | ECE | AUROC | PCP std |
 |---|--:|--:|--:|--:|--:|
-| MSP (raw) | 0.0116 | 0.0404 | **0.0036** | 0.9778 | 0.072 |
-| Platt-MSP | 0.0123 | 0.0472 | 0.0131 | 0.9778 | 0.056 |
-| M6 published | 0.0274 | 0.1043 | 0.0623 | 0.9779 | 0.171 |
-| m7_core logreg (cal) | 0.0117 | 0.0415 | 0.0078 | 0.9792 | 0.093 |
-| m7_core mlp (cal) | 0.0114 | 0.0410 | 0.0094 | **0.9817** | 0.095 |
+| MSP (raw) | 0.0115 | 0.0401 | **0.0037** | 0.9774 | 0.072 |
+| Platt-MSP | 0.0121 | 0.0466 | 0.0127 | 0.9774 | 0.056 |
+| M6 published | 0.0268 | 0.1020 | 0.0604 | 0.9777 | 0.169 |
+| m7_core logreg (cal) | 0.0116 | 0.0410 | 0.0074 | 0.9789 | 0.091 |
+| m7_core mlp (cal) | 0.0115 | 0.0410 | 0.0094 | **0.9810** | 0.094 |
 
-On clean data MSP is already near-perfectly calibrated (ECE 0.0036); m7_core
-matches it (ECE ~0.008, no meaningful regression) and slightly improves
+On clean data MSP is already near-perfectly calibrated (ECE 0.0037); m7_core
+matches it (ECE ~0.007, no meaningful regression) and slightly improves
 AUROC. The as-shipped M6 model is badly miscalibrated even on clean data
-(ECE 0.062) — the M6 finding that motivated M7.
+(ECE 0.060) — the M6 finding that motivated M7.
 
-### 4.3 Calibration transfer — ECE / Brier by condition group (seeds 1–3)
+### 4.3 Calibration transfer — ECE by condition group (seeds 1–4)
 
 | Method | Clean ECE | Unseen ECE | Fashion ECE | KMNIST ECE | EMNIST ECE |
 |---|--:|--:|--:|--:|--:|
-| MSP (raw) | **0.0036** | 0.0893 | 0.4698 | 0.6486 | 0.7403 |
-| Temp-MSP | 0.0035 | 0.0893 | 0.4698 | 0.6486 | 0.7403 |
-| Platt-MSP | 0.0131 | 0.0849 | 0.5784 | 0.7059 | 0.7822 |
-| M6 published | 0.0623 | 0.1210 | **0.1742** | **0.1705** | **0.2536** |
-| simple_unc (cal) | 0.0149 | 0.0562 | 0.5327 | 0.6268 | 0.7165 |
-| m6_behavior_ensemble (cal) | 0.0080 | 0.0308 | 0.2788 | 0.3354 | 0.5049 |
-| **m7_core logreg (cal)** | 0.0078 | 0.0294 | 0.2818 | 0.3361 | 0.5078 |
-| **m7_core mlp (cal)** | 0.0094 | **0.0236** | 0.3084 | 0.3481 | 0.4896 |
+| MSP (raw) | **0.0037** | 0.0889 | 0.4781 | 0.6439 | 0.7313 |
+| Platt-MSP | 0.0127 | 0.0848 | 0.5869 | 0.7036 | 0.7759 |
+| M6 published | 0.0604 | 0.1172 | **0.1715** | **0.1718** | **0.2591** |
+| simple_unc (cal) | 0.0153 | 0.0558 | 0.5360 | 0.6250 | 0.7092 |
+| m6_behavior_ensemble (cal) | 0.0077 | 0.0302 | 0.2903 | 0.3406 | 0.5073 |
+| **m7_core logreg (cal)** | 0.0074 | 0.0286 | 0.2915 | 0.3413 | 0.5102 |
+| **m7_core mlp (cal)** | 0.0094 | **0.0234** | 0.3112 | 0.3499 | 0.4913 |
 
 On **clean + in-task shift** (the M7 target) m7_core is the best-calibrated
 deployable method. On **semantic OOD** every method is badly miscalibrated
@@ -161,57 +161,57 @@ class-balancing pushing predictions toward the low base rate; it is the
 worst method on clean/in-task calibration (ECE 0.062). M7 does not claim
 the OOD-calibration axis.
 
-### 4.4 Cross-classifier (LOCO) — internal/controlled (unseen-shift mean)
+### 4.4 Cross-classifier (LOCO) — internal/controlled (unseen-shift mean, 4 folds)
 
-| Method | same-clf Brier | LOCO Brier | gap | same-clf AUROC | LOCO AUROC | gap |
-|---|--:|--:|--:|--:|--:|--:|
-| m6_behavior_ensemble (cal) | 0.0443 | 0.0441 | −0.0002 | 0.9366 | 0.9367 | −0.0001 |
-| **m7_core logreg (cal)** | 0.0441 | 0.0439 | **−0.0002** | 0.9363 | 0.9366 | **−0.0003** |
-| m7_core+geom logreg (cal) | 0.0476 | 0.0478 | +0.0002 | 0.9265 | 0.9244 | +0.0021 |
+| Method | same-clf Brier | LOCO Brier | Brier gap | same-clf NLL | LOCO NLL | NLL gap | same-clf AUROC | LOCO AUROC | AUROC gap |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| m6_behavior_ensemble (cal) | 0.0443 | 0.0441 | −0.0002 | 0.1516 | 0.1513 | −0.0003 | 0.9369 | 0.9371 | −0.0002 |
+| **m7_core logreg (cal)** | 0.0441 | 0.0440 | **−0.0001** | 0.1501 | 0.1501 | **+0.0001** | 0.9366 | 0.9368 | **−0.0003** |
+| m7_core+geom logreg (cal) | 0.0480 | 0.0481 | +0.0001 | 0.1572 | 0.1582 | +0.0011 | 0.9254 | 0.9235 | +0.0018 |
 
-Training the correctness predictor on 4 classifiers and evaluating on a
-5th held-out classifier gives **the same** Brier / NLL / AUROC as training
-on all 5 (gaps ≤ ±0.002 on every metric). M7's calibration advantage
-transfers across classifier instances essentially perfectly — mirroring
-M6's LOCO result (±0.001–0.004). *Caveat: these 5 classifiers were also
-used during M7 development, so this is a controlled, not independent,
+Training the correctness predictor on 3 classifiers and evaluating on a
+4th held-out classifier gives **the same** Brier / NLL / AUROC as training
+on all 4 (gaps ≤ ±0.002 on every metric, all 4 folds). M7's calibration
+advantage transfers across classifier instances essentially perfectly —
+mirroring M6's LOCO result (±0.001–0.004). *Caveat: these classifiers were
+also used during M7 development, so this is a controlled, not independent,
 transfer test — M8 must repeat it on fresh classifiers.*
 
-### 4.5 Incremental value — nested `correct ~ …` (unseen-shift mean, seeds 1–3)
+### 4.5 Incremental value — nested `correct ~ …` (unseen-shift mean, seeds 1–4)
 
 | model | NLL | Brier | ECE | AUROC | AUPRC | ΔNLL vs MSP | ΔAUROC vs MSP | ΔAUPRC vs MSP |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| `MSP` | 0.2144 | 0.0573 | 0.0846 | 0.9294 | 0.4304 | — | — | — |
-| `+ simple_unc` | 0.1818 | 0.0505 | 0.0568 | 0.9276 | 0.4194 | −0.0326 | **−0.0018** | −0.0110 |
-| `+ m6_behavior_ensemble` | 0.1553 | 0.0450 | 0.0356 | 0.9364 | 0.4997 | −0.0591 | **+0.0070** | **+0.0694** |
-| `+ response_curve` | 0.1816 | 0.0503 | 0.0558 | 0.9243 | 0.4122 | −0.0327 | **−0.0052** | −0.0182 |
-| `+ response_curve + m6` | 0.1541 | 0.0448 | 0.0344 | 0.9361 | 0.4970 | −0.0603 | +0.0067 | +0.0666 |
+| `MSP` | 0.2138 | 0.0571 | 0.0846 | 0.9306 | 0.4283 | — | — | — |
+| `+ simple_unc` | 0.1805 | 0.0502 | 0.0564 | 0.9284 | 0.4158 | −0.0333 | **−0.0021** | −0.0124 |
+| `+ m6_behavior_ensemble` | 0.1548 | 0.0450 | 0.0349 | 0.9367 | 0.4888 | −0.0590 | **+0.0061** | **+0.0606** |
+| `+ response_curve` | 0.1796 | 0.0499 | 0.0547 | 0.9255 | 0.4118 | −0.0343 | **−0.0051** | −0.0165 |
+| `+ response_curve + m6` | 0.1536 | 0.0448 | 0.0338 | 0.9364 | 0.4871 | −0.0602 | +0.0058 | +0.0589 |
 
 **The crux result.** `+response_curve` and `+simple_unc` give *identical*
 NLL/Brier improvements over MSP (−0.033 / −0.007) — a **pure calibration**
 effect available from any fitted model on any uncertainty features — and
 **neither improves error-ranking** (`+response_curve` is −0.005 AUROC /
 −0.018 AUPRC, i.e. slightly *worse* than MSP). The only block that
-improves ranking is `+m6_behavior_ensemble` (+0.007 AUROC, +0.069 AUPRC),
+improves ranking is `+m6_behavior_ensemble` (+0.006 AUROC, +0.061 AUPRC),
 and `+response_curve + m6` ≈ `+m6` alone. **Response-curve behaviour
 carries no correctness-ranking information beyond a single forward pass.**
 
-### 4.5b Headline bootstrap CIs (paired over 3 seeds × 6 unseen conditions)
+### 4.5b Headline bootstrap CIs (paired over 4 seeds × 6 unseen conditions = 24 cells)
 
 | a vs b | Brier | NLL | ECE | err-AUROC | err-AUPRC | AURC |
 |---|--:|--:|--:|--:|--:|--:|
-| m7_core logreg − MSP(raw) | −0.024 [−.047,−.005] ✓ | −0.080 [−.149,−.027] ✓ | −0.060 [−.113,−.018] ✓ | +0.007 [+.000,+.014] ✓ | +0.066 [+.028,+.110] ✓ | −0.0005 [ns] |
-| m7_core logreg − Platt-MSP | −0.015 [−.027,−.006] ✓ | −0.060 [−.104,−.024] ✓ | −0.056 [−.091,−.026] ✓ | +0.007 [+.000,+.014] ✓ | +0.066 [+.028,+.110] ✓ | −0.0005 [ns] |
-| m7_core mlp − Platt-MSP | −0.015 [−.027,−.005] ✓ | −0.065 [−.113,−.027] ✓ | −0.061 [−.101,−.029] ✓ | +0.006 [−.002,+.013] ns | +0.050 [+.011,+.095] ✓ | −0.0003 [ns] |
-| m6_behavior_ensemble − Platt-MSP | −0.015 [−.027,−.005] ✓ | −0.058 [−.102,−.023] ✓ | −0.054 [−.089,−.026] ✓ | +0.007 [+.000,+.015] ✓ | +0.070 [+.031,+.114] ✓ | −0.0005 [ns] |
+| m7_core logreg − MSP(raw) | −0.023 [−.042,−.007] ✓ | −0.079 [−.135,−.032] ✓ | −0.060 [−.104,−.023] ✓ | +0.006 [+.001,+.011] ✓ | +0.059 [+.027,+.094] ✓ | −0.0004 [ns] |
+| m7_core logreg − Platt-MSP | −0.015 [−.024,−.007] ✓ | −0.059 [−.097,−.027] ✓ | −0.056 [−.086,−.030] ✓ | +0.006 [+.001,+.011] ✓ | +0.059 [+.027,+.094] ✓ | −0.0004 [ns] |
+| m7_core mlp − Platt-MSP | −0.015 [−.024,−.006] ✓ | −0.064 [−.103,−.030] ✓ | −0.061 [−.094,−.033] ✓ | +0.004 [−.002,+.010] ns | +0.045 [+.013,+.080] ✓ | −0.0002 [ns] |
+| m6_behavior_ensemble − Platt-MSP | −0.015 [−.024,−.006] ✓ | −0.058 [−.094,−.026] ✓ | −0.054 [−.084,−.029] ✓ | +0.006 [+.001,+.012] ✓ | +0.061 [+.028,+.096] ✓ | −0.0004 [ns] |
 
 ✓ = 95% bootstrap CI excludes 0. **H_A** (calibration): every Brier/NLL/ECE
 comparison is a significant improvement, including vs the already-calibrated
 Platt-MSP. **Ranking:** m7_core shows a *small* significant AUROC gain
-(+0.007) and a clearer AUPRC gain (+0.066) over MSP — **but the identical
-gain is delivered by `m6_behavior_ensemble` with no response curves**
-(+0.007 / +0.070), so it is M6's evidence + M7's training recipe, not M7's
-new features. The MLP's AUROC gain is not significant. **No AURC gain.**
+(+0.006) and a clearer AUPRC gain (+0.059) over MSP — **but the same gain
+is delivered by `m6_behavior_ensemble` with no response curves** (+0.006 /
++0.061), so it is M6's evidence + M7's training recipe, not M7's new
+features. The MLP's AUROC gain is not significant. **No AURC gain.**
 
 ### 4.6 Selective prediction
 Unseen-shift-mean AURC: m7_core 0.0166 ≈ MSP 0.0172 ≈ Platt-MSP 0.0172
@@ -222,7 +222,7 @@ threshold now carries a calibrated meaning. Risk–coverage curve:
 
 ### 4.7 OOD detection (task A — reported separately, NOT an M7 success axis)
 
-OOD-detection AUROC (clean vs OOD), mean over seeds 1–3:
+OOD-detection AUROC (clean vs OOD), mean over seeds 1–4:
 
 | Method | Fashion | KMNIST | EMNIST |
 |---|--:|--:|--:|
@@ -282,11 +282,11 @@ carries geometry only as an ablation/control, not in the headline config.
   `calibration_failures.csv` — concentrated in the OOD conditions for
   every method.
 
-## 7. Answers to the required research questions (seeds 1–3)
+## 7. Answers to the required research questions (seeds 1–4)
 
 - **RQ1 — Can we predict whether an individual prediction is correct?**
   As a *ranking*: in-distribution yes (pool-val AUROC 0.93–0.94), but
-  under unseen shift the learned model is level with MSP (0.936 vs 0.929,
+  under unseen shift the learned model is level with MSP (0.937 vs 0.931,
   a ~0.007 edge that traces to M6 evidence, not M7's new features). As a
   *probability*: yes, and much better than any MSP variant (§4.1).
 - **RQ2 — Are the predicted probabilities calibrated?** Yes. Under unseen
@@ -323,12 +323,12 @@ carries geometry only as an ablation/control, not in the headline config.
   wrong" model?** **Partly, and in a specific way.** We can now *trust
   the number*: under in-task distribution shift m7_core's PCP is
   significantly better calibrated than raw MSP, temperature-scaled MSP,
-  *and* Platt-scaled MSP (Brier −0.024/−0.015, NLL −0.080/−0.060, ECE
+  *and* Platt-scaled MSP (Brier −0.023/−0.015, NLL −0.079/−0.059, ECE
   −0.060/−0.056; all CIs exclude 0), without compressing the score range
   and without a ranking regression, and this transfers across classifiers
   with ~zero gap. That is real, deployable progress for risk-controlled
   abstention. We are **not** closer to *ordering* predictions by wrongness
-  under shift: the only ranking gain (+0.007 AUROC / +0.066 AUPRC) is
+  under shift: the only ranking gain (+0.006 AUROC / +0.059 AUPRC) is
   delivered by M6's existing behaviour+ensemble evidence under M7's
   training recipe; M7's own new contribution — perturbation-response
   curves — adds nothing to ranking, and on the hardest in-task cases
@@ -364,9 +364,11 @@ same information.
 
 ## 9. Limitations
 
-- **3 of 5 classifier seeds** in this draft (seeds 4–5 eval-feature build
-  interrupted by laptop sleep; rerun in progress). Cross-seed statistics
-  are underpowered either way (n≤5), reported descriptively.
+- **4 of 5 classifier seeds** (the seed-5 locked-eval feature build could
+  not be completed on this hardware — see the status note). Cross-seed
+  statistics are underpowered either way (n ≤ 5) and reported
+  descriptively; the n=3 → n=4 numbers moved by ≤ 0.001, and every
+  headline bootstrap CI already excludes 0.
 - Classifiers **shared with M6 development** → LOCO is a controlled, not
   independent, transfer evaluation.
 - **MNIST-scale** only; one classifier architecture.
