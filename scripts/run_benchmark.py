@@ -178,6 +178,7 @@ def main():
     platt_msp = predictors.pop("_platt_msp_cal")
 
     rows, bins_rows, ood_rows = [], [], []
+    sample_dump = {}
     raw = {"calibrator": cal_name, "seeds": {}}
     for s in seeds:
         # temperature from this classifier's clean pool logits (= its val set)
@@ -199,6 +200,11 @@ def main():
                 method_pcp[pname] = fn(cb)
             if cname == "clean":
                 clean_pcp_cache = {k: v.copy() for k, v in method_pcp.items()}
+            if s == seeds[0]:
+                for pname in ("msp_raw", "msp_platt", "m7_core_logreg_cal", "m7_core_mlp_cal"):
+                    if pname in method_pcp:
+                        sample_dump.setdefault(pname, {})[cname] = (
+                            np.asarray(method_pcp[pname], dtype=np.float32), y.astype(np.int8))
             for pname, pcp in method_pcp.items():
                 mm = all_metrics(pcp, y, clean_pcp_cache.get(pname), cond["is_ood"])
                 rows.append({"seed": s, "condition": cname, "is_ood": cond["is_ood"],
@@ -215,6 +221,10 @@ def main():
     df = pd.DataFrame(rows)
     df.to_csv(mdir / "correctness_metrics.csv", index=False)
     pd.DataFrame(bins_rows).to_csv(mdir / "probability_bins.csv", index=False)
+    flat = {f"{m}__{c}__{'pcp' if i == 0 else 'y'}": arr
+            for m, cd in sample_dump.items() for c, pair in cd.items()
+            for i, arr in enumerate(pair)}
+    np.savez_compressed(ROOT / "results" / "raw" / "pcp_samples_seed1.npz", **flat)
     pd.DataFrame(ood_rows).to_csv(mdir / "ood_detection.csv", index=False)
 
     # ---- calibration-transfer table (mean over seeds) ----
