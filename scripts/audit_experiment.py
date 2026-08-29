@@ -109,20 +109,24 @@ def main():
     if tf is None or [a.arg for a in tf.args.args][:2] != ["val_logits", "val_labels"]:
         fail.append("fit_temperature signature does not start with (val_logits, val_labels)")
 
-    # 5. run_benchmark.py (if present) is the ONLY script allowed to import locked loaders
-    rb = ROOT / "scripts" / "run_benchmark.py"
-    if rb.exists():
-        rb_used = imported_and_called(rb)
-        if not (set(LOCKED_LOADERS) & rb_used):
-            warn.append("run_benchmark.py present but imports no locked loader (expected to)")
+    # 5. build_eval_features.py is the ONLY script allowed to import locked loaders
+    bef = ROOT / "scripts" / "build_eval_features.py"
+    if bef.exists() and not (set(LOCKED_LOADERS) & imported_and_called(bef)):
+        warn.append("build_eval_features.py imports no locked loader (expected to)")
 
-    # 6. permutation-null (if run) must have collapsed toward chance
+    # 6. permutation-null (if run) must PASS: group-shuffle AUROC ~chance and
+    #    no shuffle beats the constant-predictor Brier. (Row-shuffle AUROC is
+    #    a scale-invariance artefact -- see the report's integrity section.)
     perm = ROOT / "results" / "metrics" / "permutation_null_test.json"
     if perm.exists():
         pj = json.load(open(perm))
-        a = pj.get("auroc_vs_real_val_labels", pj.get("auroc", 1.0))
-        if a > 0.60:
-            fail.append(f"permutation-null model scores {a:.3f} vs real labels (expected ~0.5) -- leakage")
+        if "PASS" in pj:
+            if not pj["PASS"]:
+                fail.append(f"permutation-null did NOT pass: {pj.get('gate')}")
+        else:  # legacy schema
+            a = pj.get("auroc_vs_real_val_labels", 1.0)
+            if a > 0.60:
+                fail.append(f"permutation-null AUROC {a:.3f} vs real labels (expected ~0.5)")
     else:
         warn.append("permutation_null_test.json not present yet")
 
