@@ -1,4 +1,4 @@
-# Milestone 7 — Correctness Prediction
+# Milestone 7: Correctness Prediction
 
 Research-project milestone 7. Predecessors: M3 `learned-confidence-shift`,
 M4 `generalizable-uncertainty-shift`, M5 `m5-shift-invariant-confidence`,
@@ -32,15 +32,15 @@ estimation** and tests one unifying hypothesis:
 
 **H_A supported. H_B refuted.** On the locked unseen shifts (contrast ×3 +
 occlusion ×3), `m7_core` improves Brier / NLL / ECE over raw MSP, temp-MSP
-**and** Platt-MSP — every 95% bootstrap CI (paired over seed × condition)
-excludes 0 — without compressing the score range and without a ranking
+**and** Platt-MSP (every 95% bootstrap CI (paired over seed × condition)
+excludes 0) without compressing the score range and without a ranking
 regression, and the advantage transfers across classifiers with ≤0.002
 LOCO gap. But the perturbation-response curves add **nothing** to
 error-ranking (incremental value: −0.005 AUROC vs MSP); the small residual
 ranking gain (+0.007 AUROC / +0.066 AUPRC) is delivered by M6's existing
 behaviour+ensemble evidence under M7's training recipe. M7 is a
-**calibration** milestone — the PCP now means what it says under shift,
-useful for risk-controlled abstention — not a solution to *ordering*
+calibration milestone: the PCP now means what it says under shift,
+useful for risk-controlled abstention. It does not solve *ordering*
 predictions by wrongness, which sits where M3–M6 left it.
 
 See [`results/M7_DESIGN.md`](results/M7_DESIGN.md) (frozen protocol) and
@@ -61,4 +61,4 @@ results/metrics|plots|failure_analysis|manifests
 
 Reproduction commands: `results/MILESTONE7_FINAL_REPORT.md` §10.
 `M6`'s 5 classifier checkpoints are reused verbatim (internal / controlled
-transfer eval — M8 must use fresh classifiers).
+transfer eval; M8 must use fresh classifiers).
